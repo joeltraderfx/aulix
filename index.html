@@ -129,7 +129,7 @@ main{display:grid;grid-template-columns:auto 1fr;min-height:0}
    <label>fonte <select id="capf"><option value="sans" selected>Padrão</option><option value="round">Arredondada</option><option value="serif">Com serifa</option><option value="mono">Monoespaçada</option></select></label>
    <label><input type="checkbox" id="capbd" checked> negrito</label>
    <label title="A legenda começa na borda direita da câmera e termina antes deste limite">margem direita <input type="range" id="capr" min="0" max="40" step="5" value="20"> <b id="caprv">20%</b></label>
-   <button id="capt" title="Mostra uma legenda de exemplo na tela por alguns segundos">👁 Testar legenda</button></span><label><input type="checkbox" id="capms" checked> tradução automática</label><span class="sub" title="Tradução pública sem chave">sem chave</span><input type="text" id="capm" placeholder="Legenda manual (Enter)" style="width:190px"></span>
+   <button id="capt" title="Mostra uma legenda de exemplo na tela por alguns segundos">👁 Testar legenda</button></span><label title="A legenda e a tradução também acompanham o som do vídeo inserido e da tela compartilhada"><input type="checkbox" id="capvid" checked> legendar também o áudio do vídeo/tela</label><span id="capst" class="sub">Legenda: desligada</span><label><input type="checkbox" id="capms" checked> tradução automática</label><span class="sub" title="Tradução pública sem chave">sem chave</span><input type="text" id="capm" placeholder="Legenda manual (Enter)" style="width:190px"></span>
 </div>
 <div id="dlg" hidden><div>
   <b id="dt"></b>
@@ -241,8 +241,8 @@ $('#pd').onclick=()=>{if(pages.length<2){toast('A aula precisa ter ao menos uma 
 $('#pn').oninput=e=>pages[cur].name=e.target.value;$('#bg').oninput=e=>setBg(e.target.value,$('#bga').checked);
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key=='ArrowRight')go(cur+1);if(e.key=='ArrowLeft')go(cur-1);if((e.key=='Delete'||e.key=='Backspace')&&sel)rm(sel);if(e.key=='Escape')document.querySelector('[data-t=sel]').click()});
 // ---------- áudio e efeitos
-let micG=null;function getMicG(){getAC();if(!micG){micG=ac.createGain();micG.connect(recDest)}micG.gain.value=+$('#mv').value;return micG}
-function getAC(){if(!ac){ac=new AudioContext();ac.onstatechange=()=>{if(ac.state!='running')ac.resume().catch(()=>{})};master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);recDest=ac.createMediaStreamDestination();master.connect(recDest)}ac.resume();return ac}
+let capDest=null,micG=null;function getMicG(){getAC();if(!micG){micG=ac.createGain();micG.connect(recDest)}micG.gain.value=+$('#mv').value;return micG}
+function getAC(){if(!ac){ac=new AudioContext();ac.onstatechange=()=>{if(ac.state!='running')ac.resume().catch(()=>{})};master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);recDest=ac.createMediaStreamDestination();master.connect(recDest);capDest=ac.createMediaStreamDestination();master.connect(capDest)}ac.resume();return ac}
 function noise(d){const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;return s}
 const FX={
  palmas(){const t=ac.currentTime;for(let i=0;i<22;i++){const n=noise(.09),f=ac.createBiquadFilter(),g=ac.createGain(),s=t+i*.09+Math.random()*.06;f.type='bandpass';f.frequency.value=1200+Math.random()*2200;f.Q.value=.7;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.8,s+.004);g.gain.exponentialRampToValueAtTime(.001,s+.08);n.connect(f).connect(g).connect(master);n.start(s)}},
@@ -275,10 +275,10 @@ async function chooseFolder(){if(!window.showDirectoryPicker){toast('Seu navegad
 $('#chooseFolder').onclick=chooseFolder;
 async function toggleRec(){
  if(rec){rec.stop();return}
- if($('#capon').checked&&!capOn)startCap();
  if(window.showDirectoryPicker){if(!saveFolderHandle){const ok=await chooseFolder();if(!ok)return}else if(!(await folderOK(true))){const ok=await chooseFolder();if(!ok)return}}
  getAC();$('#sv').hidden=true;sel=null;
  if(!audioReady){const ok=await ensureAudio();if(!ok)toast('Microfone não detectado. A gravação continuará sem áudio; permita o microfone e tente novamente.')} 
+ if($('#capon').checked&&!capOn)startCap();
  const directAudio=micRawStream?.getAudioTracks()||[],effectsAudio=recDest.stream.getAudioTracks();
  if(ac.state!='running')await ac.resume();const tr=[cv.captureStream(30).getVideoTracks()[0],...effectsAudio];
  const mt=['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
@@ -332,7 +332,7 @@ function drawCam(){const c=zones().cam;if(!c)return;X.save();X.beginPath();X.rec
 function guides(){const z=zones();X.save();X.strokeStyle='rgba(120,130,150,.85)';X.lineWidth=2;X.setLineDash([10,8]);if(fmt!='yt')X.strokeRect(z.S.x,z.S.y,z.S.w,z.S.h);if(z.cam&&L!='pip'){const y=z.S.y+z.S.h/2;X.beginPath();X.moveTo(z.S.x,y);X.lineTo(z.S.x+z.S.w,y);X.stroke()}X.restore()}
 function meter(){if(!an)return;an.getByteTimeDomainData(mbuf);let m=0;for(const v of mbuf)m=Math.max(m,Math.abs(v-128));$('#mt').style.width=Math.min(100,m*1.6)+'%'}
 function stopMedia(){camStream&&camStream.getTracks().forEach(t=>t.stop());micRawStream&&micRawStream.getTracks().forEach(t=>t.stop());try{msrc&&msrc.disconnect()}catch(e){}camStream=micRawStream=camEl=msrc=an=null;audioReady=false;$('#mt').style.width='0';$('#ms').textContent='Desligado';$('#cm').textContent='📷 Ativar câmera e microfone'}
-async function ensureAudio(){getAC();if(audioReady&&micRawStream)return true;if(!navigator.mediaDevices?.getUserMedia)return false;try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),at=s.getAudioTracks()[0];if(!at)return false;at.onended=()=>{audioReady=false;micRawStream=null;if(rec)toast('O microfone desconectou. Reativando…');ensureAudio()};micRawStream=s;camStream=camStream?new MediaStream([...camStream.getTracks(),at]):s;msrc=ac.createMediaStreamSource(new MediaStream([at]));an=ac.createAnalyser();an.fftSize=256;mbuf=new Uint8Array(an.fftSize);msrc.connect(an);msrc.connect(getMicG());audioReady=true;$('#ms').textContent='Microfone ✓';return true}catch(e){$('#ms').textContent='Microfone bloqueado';return false}}
+async function ensureAudio(){getAC();if(audioReady&&micRawStream)return true;if(!navigator.mediaDevices?.getUserMedia)return false;try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),at=s.getAudioTracks()[0];if(!at)return false;at.onended=()=>{audioReady=false;micRawStream=null;if(rec)toast('O microfone desconectou. Reativando…');ensureAudio()};micRawStream=s;camStream=camStream?new MediaStream([...camStream.getTracks(),at]):s;msrc=ac.createMediaStreamSource(new MediaStream([at]));an=ac.createAnalyser();an.fftSize=256;mbuf=new Uint8Array(an.fftSize);msrc.connect(an);msrc.connect(getMicG());msrc.connect(capDest);audioReady=true;$('#ms').textContent='Microfone ✓';if(capOn)setTimeout(makeSR,100);return true}catch(e){$('#ms').textContent='Microfone bloqueado';return false}}
 async function startMedia(camId,micId){
  stopMedia();getAC();if(!navigator.mediaDevices){toast('Este navegador não permite câmera aqui.');return}
  const get=async c=>{try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){return null}};
@@ -340,13 +340,13 @@ async function startMedia(camId,micId){
  if(!s){const v=await get({video:true}),a=await get({audio:true});if(!v&&!a){toast('Não consegui acessar câmera nem microfone. Permita o acesso no navegador. Se este visualizador bloquear, me avise que preparo uma versão para abrir direto no computador.');return}s=new MediaStream([...(v?v.getVideoTracks():[]),...(a?a.getAudioTracks():[])])}
  camStream=s;const vt=s.getVideoTracks()[0],at=s.getAudioTracks()[0];
  if(vt){camEl=document.createElement('video');camBox=camBox||defaultCamBox();camEl.muted=true;camEl.playsInline=true;camEl.srcObject=new MediaStream([vt]);camEl.play().catch(()=>{});if(L=='none'){L=fmt=='yt'?'pip':'bottom';$('#lay').value=L}}
- if(at){micRawStream=new MediaStream([at]);msrc=ac.createMediaStreamSource(micRawStream);an=ac.createAnalyser();an.fftSize=256;mbuf=new Uint8Array(an.fftSize);msrc.connect(an);msrc.connect(getMicG());audioReady=true}
+ if(at){micRawStream=new MediaStream([at]);msrc=ac.createMediaStreamSource(micRawStream);an=ac.createAnalyser();an.fftSize=256;mbuf=new Uint8Array(an.fftSize);msrc.connect(an);msrc.connect(getMicG());msrc.connect(capDest);audioReady=true}
  const dv=await navigator.mediaDevices.enumerateDevices(),fill=(id,kd,cu)=>{const el=$(id);el.innerHTML='';dv.filter(d=>d.kind==kd).forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||(kd=='videoinput'?'Câmera ':'Microfone ')+(i+1);el.append(o)});if(cu)el.value=cu};
  fill('#camsel','videoinput',vt&&vt.getSettings().deviceId);fill('#micsel','audioinput',at&&at.getSettings().deviceId);
  $('#ms').textContent=(vt?'Câmera ✓':'Câmera ✗')+'  '+(at?'Microfone ✓':'Microfone ✗');$('#cm').textContent='⏹ Desligar'}
 $('#micTest').onclick=async()=>{const ok=await ensureAudio();if(ok){$('#ms').textContent='Microfone detectado ✓';toast('Microfone detectado e conectado à gravação.')}else toast('Não foi possível acessar o microfone. Permita o acesso no navegador e tente novamente.')};
 $('#diag').onclick=()=>{const secure=window.isSecureContext||location.protocol=='file:';const media=!!navigator.mediaDevices?.getUserMedia;const speech=!!SRC;toast((secure?'Ambiente seguro ✓':'Abra em HTTPS ou localhost')+' · '+(media?'microfone disponível ✓':'microfone bloqueado ✗')+' · '+(speech?'legenda por voz disponível ✓':'legenda por voz indisponível ✗'));};
-async function toggleScreen(){if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;screenEl=null;$('#share').textContent='🖥 Compartilhar tela';return}if(!navigator.mediaDevices?.getDisplayMedia){toast('O compartilhamento de tela não está disponível neste navegador.');return}try{getAC();screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});screenEl=document.createElement('video');screenEl.muted=true;screenEl.playsInline=true;screenEl.srcObject=screenStream;await screenEl.play();const sa=screenStream.getAudioTracks()[0];if(sa)ac.createMediaStreamSource(new MediaStream([sa])).connect(recDest);const tr=screenStream.getVideoTracks()[0];tr.onended=()=>{screenStream=null;screenEl=null;$('#share').textContent='🖥 Compartilhar tela'};$('#share').textContent='⏹ Parar tela';toast('Tela compartilhada no quadro. Seus desenhos continuam visíveis por cima.')}catch(e){toast('Compartilhamento cancelado ou bloqueado pelo navegador.')}}
+async function toggleScreen(){if(screenStream){screenStream.getTracks().forEach(t=>t.stop());screenStream=null;screenEl=null;$('#share').textContent='🖥 Compartilhar tela';return}if(!navigator.mediaDevices?.getDisplayMedia){toast('O compartilhamento de tela não está disponível neste navegador.');return}try{getAC();screenStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});screenEl=document.createElement('video');screenEl.muted=true;screenEl.playsInline=true;screenEl.srcObject=screenStream;await screenEl.play();const sa=screenStream.getAudioTracks()[0];if(sa){const ss=ac.createMediaStreamSource(new MediaStream([sa]));ss.connect(recDest);ss.connect(capDest)}const tr=screenStream.getVideoTracks()[0];tr.onended=()=>{screenStream=null;screenEl=null;$('#share').textContent='🖥 Compartilhar tela'};$('#share').textContent='⏹ Parar tela';toast('Tela compartilhada no quadro. Seus desenhos continuam visíveis por cima.')}catch(e){toast('Compartilhamento cancelado ou bloqueado pelo navegador.')}}
 $('#share').onclick=toggleScreen;
 $('#cm').onclick=()=>camStream?stopMedia():startMedia();
 $('#camsel').onchange=$('#micsel').onchange=()=>startMedia($('#camsel').value,$('#micsel').value);
@@ -426,16 +426,19 @@ const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
 const capLang=()=>$('#capl').value.startsWith('en')?'en':$('#capl').value.startsWith('es')?'es':'pt';
 async function translateAutomatic(text,target){if(!text||target==capLang())return text;const src={pt:'pt',en:'en',es:'es'}[capLang()],dst={pt:'pt',en:'en',es:'es'}[target],url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(text.slice(0,450))+'&langpair='+src+'|'+dst;const r=await fetch(url);if(!r.ok)throw Error('tradução '+r.status);const j=await r.json();return j?.responseData?.translatedText||text}
 async function updateCaptions(text){const source=capLang();capTexts[source]=text;capTs[source]=Date.now();clearTimeout(capTimer);capTimer=setTimeout(async()=>{const targets=[['pt','cappt'],['en','capen'],['es','capes']].filter(([,id])=>$('#'+id).checked).map(([l])=>l);if($('#capms').checked){const n=++capBusy;for(const l of targets.filter(x=>x!=source)){try{const v=await translateAutomatic(text,l);if(n==capBusy){capTexts[l]=v;capTs[l]=Date.now()}}catch(e){if(n==capBusy){capTexts[l]=text;capTs[l]=Date.now()}}}}else targets.filter(x=>x!=source).forEach(l=>{capTexts[l]=text;capTs[l]=Date.now()})},450)}
-let srActive=false,srDog=null;
+let srActive=false,srDog=null,srNoTrack=false;
+const capSt=t=>{const e=$('#capst');if(e)e.textContent='Legenda: '+t};
+function srStart(){let t=null;try{if(!srNoTrack&&audioReady)t=$('#capvid').checked?capDest?.stream.getAudioTracks()[0]:micRawStream?.getAudioTracks()[0]}catch(e){}
+ try{if(t)sr.start(t);else sr.start()}catch(e){if(e&&e.name=='InvalidStateError')return;try{sr.start()}catch(x){}}}
 function makeSR(){if(!SRC)return;try{if(sr){sr.onend=sr.onerror=sr.onresult=null;sr.abort()}}catch(e){}
  sr=new SRC();sr.lang=$('#capl').value;sr.continuous=true;sr.interimResults=true;
- sr.onstart=()=>{srActive=true};
+ sr.onstart=()=>{srActive=true;capSt('ouvindo ✓')};
  sr.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)transcript=(transcript+' '+e.results[i][0].transcript).slice(-6000);let t='';for(let i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript;t=t.trim();if(t){capText=t;capT=Date.now();const source=capLang();capTexts[source]=t;capTs[source]=Date.now();updateCaptions(t)}};
- sr.onerror=e=>{if(e.error=='not-allowed'||e.error=='service-not-allowed'){capOn=false;$('#capon').checked=false;toast('Sem permissão para reconhecer voz. Permita o microfone.')}};
- sr.onend=()=>{srActive=false;if(capOn)setTimeout(()=>{if(capOn&&!srActive)try{sr.start()}catch(e){makeSR();try{sr.start()}catch(x){}}},300)};
- try{sr.start()}catch(e){}}
+ sr.onerror=e=>{if(e.error!='no-speech')capSt('erro ('+e.error+')');if(e.error=='audio-capture')srNoTrack=true;if(e.error=='not-allowed'||e.error=='service-not-allowed'){capOn=false;$('#capon').checked=false;toast('Sem permissão para reconhecer voz. Permita o microfone.')}};
+ sr.onend=()=>{srActive=false;if(capOn){capSt('reiniciando…');setTimeout(()=>{if(capOn&&!srActive)srStart()},300)}};
+ srStart()}
 function startCap(){if(!SRC){toast('Reconhecimento de voz indisponível. Use Chrome/Edge ou digite a legenda manual.');$('#capon').checked=false;return}capOn=true;makeSR();clearInterval(srDog);srDog=setInterval(()=>{if(capOn&&!srActive)makeSR()},4000)}
-function stopCap(){capOn=false;try{sr&&sr.stop()}catch(e){}capText=''}
+function stopCap(){capOn=false;capSt('desligada');try{sr&&sr.stop()}catch(e){}capText=''}
 $('#capon').onchange=e=>e.target.checked?startCap():stopCap();$('#capl').onchange=()=>{if(capOn){stopCap();$('#capon').checked=true;startCap()}};
 $('#capm').onkeydown=e=>{if(e.key=='Enter'){manualCap=e.target.value.trim();updateCaptions(manualCap)}};
 ['cappt','capen','capes','capc','caps','capms'].forEach(id=>$('#'+id).addEventListener('input',()=>{}));
